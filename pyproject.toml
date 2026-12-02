@@ -4,16 +4,30 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyflow"
-version = "0.1.0"
-description = "Biblioteka do definiowania przepływów danych"
+dynamic = ["version"]
+description = "Biblioteka i CLI do definiowania i uruchamiania przepływów danych (DAG zadań)"
+readme = "README.md"
 requires-python = ">=3.11"
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "mypy"]
+
+[project.scripts]
+pyflow = "pyflow.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "pyflow.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+pyflow = ["py.typed"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["examples"]
+
+[tool.mypy]
+strict = true
+files = ["src"]

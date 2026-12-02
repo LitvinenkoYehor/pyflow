@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import inspect
+import logging
 from collections.abc import Awaitable, Callable, Mapping
 from time import perf_counter
 from types import MappingProxyType
@@ -17,6 +18,8 @@ from pyflow.retry import ExponentialBackoff, RetryPolicy
 
 SleepFunction = Callable[[float], Awaitable[None]]
 DEFAULT_MAX_CONCURRENCY = 4
+
+logger = logging.getLogger(__name__)
 
 
 def is_async_callable(function: object) -> bool:
@@ -38,9 +41,8 @@ async def _call_once(task: Task, inputs: Mapping[str, Any]) -> Any:
     """Jedno wywołanie funkcji zadania, bez blokowania event loopa."""
     if is_async_callable(task.function):
         return await task.function(inputs, task.params)
-    # Funkcja synchroniczna idzie do wątku roboczego.
     result = await asyncio.to_thread(task.function, inputs, task.params)
-    if inspect.isawaitable(result):  # sync dekorator zwrócił coroutine
+    if inspect.isawaitable(result):
         result = await result
     return result
 
@@ -56,6 +58,7 @@ async def _execute_with_retries(
     total_attempts = task.retries + 1
     for attempt in range(total_attempts):
         state.attempts = attempt + 1
+        logger.debug("Zadanie '%s': próba %d/%d", task.name, attempt + 1, total_attempts)
         try:
             async with asyncio.timeout(task.timeout):
                 return await _call_once(task, inputs)
@@ -63,7 +66,12 @@ async def _execute_with_retries(
             state.attempt_errors.append(exc)
             if attempt + 1 >= total_attempts:
                 raise
-            await sleep(policy.delay(attempt))
+            delay = policy.delay(attempt)
+            logger.info(
+                "Zadanie '%s': próba %d/%d nieudana (%s: %s), ponowienie za %.3f s",
+                task.name, attempt + 1, total_attempts, type(exc).__name__, exc, delay,
+            )
+            await sleep(delay)
     raise AssertionError("nieosiągalne")
 
 
@@ -87,6 +95,7 @@ async def _run_task(
             raise
         except Exception as exc:
             state.finished_at = perf_counter()
+            logger.info("Zadanie '%s': błąd po %d próbach", task.name, state.attempts)
             error = TaskExecutionError(task.name, exc, attempts=state.attempts)
             error.__cause__ = exc
             state.status = TaskStatus.FAILED

@@ -2,6 +2,10 @@ class WorkflowValidationError(ValueError):
     """Niepoprawna definicja zadania lub workflow."""
 
 
+class WorkflowLoadError(RuntimeError):
+    """Nie udało się załadować pliku workflowu (brak pliku, błąd importu itp.)."""
+
+
 class TaskExecutionError(RuntimeError):
     """Zadanie zakończyło się błędem podczas wykonania.
 
