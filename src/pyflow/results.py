@@ -13,6 +13,7 @@ class TaskStatus(str, Enum):
     SUCCEEDED = "SUCCEEDED"
     FAILED = "FAILED"
     SKIPPED = "SKIPPED"
+    CANCELLED = "CANCELLED"
 
 
 @dataclass
@@ -25,6 +26,8 @@ class TaskState:
     finished_at: float | None = None  # time.perf_counter()
     error: TaskExecutionError | None = None
     skipped_because: tuple[str, ...] = ()
+    attempts: int = 0  # ile razy faktycznie wywołano funkcję (retries + 1 maks.)
+    attempt_errors: list[BaseException] = field(default_factory=list)  # błąd każdej nieudanej próby
 
     @property
     def duration(self) -> float | None:

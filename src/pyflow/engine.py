@@ -42,6 +42,7 @@ def run(workflow: Workflow, *, raise_on_failure: bool = False) -> RunResult:
         inputs = MappingProxyType({dep: outputs[dep] for dep in sorted(task.dependencies)})
 
         state.status = TaskStatus.RUNNING
+        state.attempts = 1
         state.started_at = perf_counter()
         try:
             value = task.function(inputs, task.params)
